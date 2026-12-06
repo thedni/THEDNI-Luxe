@@ -63,7 +63,7 @@ internal fun LuxeServers(
 ) {
     LazyColumn(
         modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 34.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -107,7 +107,7 @@ internal fun LuxeServers(
                     .border(1.dp, if (selected) LuxeGold else Color.White.copy(alpha = 0.14f), shape)
                     .semantics { if (description != null) stateDescription = description }
                     .combinedClickable(onClick = { onSelect(row.guid) }, onLongClick = { onMore(row.guid, row.profile) })
-                    .padding(16.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {

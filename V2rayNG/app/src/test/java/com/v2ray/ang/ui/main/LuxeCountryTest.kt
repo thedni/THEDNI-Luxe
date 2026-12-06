@@ -44,3 +44,11 @@ class LuxeCountryTest {
         assertEquals(0.9f, pingBarFraction(150), 0.001f)
     }
 }
+
+class LuxeMapInfoTest {
+    @org.junit.jupiter.api.Test
+    fun trafficIsReadFromRemarks() {
+        org.junit.jupiter.api.Assertions.assertEquals("85.63 GB", com.v2ray.ang.ui.mobile.main.component.trafficFromRemarks("vip_137574 85.63 GB"))
+        org.junit.jupiter.api.Assertions.assertNull(com.v2ray.ang.ui.mobile.main.component.trafficFromRemarks("All Net - Tunnel 2"))
+    }
+}

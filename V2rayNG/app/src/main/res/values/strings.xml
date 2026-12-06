@@ -640,4 +640,15 @@
     <string name="luxe_lang_en">English</string>
     <string name="luxe_connected_time">Connected time</string>
     <string name="luxe_no_servers">No servers yet. Add a config to start.</string>
+    <string name="luxe_map_you_are_in">You are in %1$s</string>
+    <string name="luxe_map_not_connected">Not connected</string>
+    <string name="luxe_map_ip">Server IP</string>
+    <string name="luxe_map_port">Port</string>
+    <string name="luxe_map_protocol">Protocol</string>
+    <string name="luxe_map_traffic">Used traffic</string>
+    <string name="luxe_map_local_time">Local time</string>
+    <string name="luxe_map_full_route">Show full route</string>
+    <string name="luxe_map_zoom_in">Zoom to server</string>
+    <string name="luxe_map_back_home">Back to home</string>
+    <string name="luxe_map_origin">Origin: Iran</string>
 </resources>

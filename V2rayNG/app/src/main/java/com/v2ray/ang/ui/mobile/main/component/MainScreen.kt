@@ -212,7 +212,18 @@ fun MainScreen(
                 val compact = maxHeight < COMPACT_HEIGHT
                 when (tab) {
                     LuxeTab.Signal -> LuxeSignal(isRunning, pings.toList(), down.toList(), up.toList(), connectedSince)
-                    LuxeTab.Map -> LuxeMap(countryCode)
+                    LuxeTab.Map -> {
+                        val selectedRow = allRows.firstOrNull { it.second.guid == selectedGuid }?.second
+                        LuxeMap(
+                            connectedCountry = countryCode,
+                            isRunning = isRunning,
+                            serverAddress = selectedRow?.profile?.server,
+                            serverPort = selectedRow?.profile?.serverPort,
+                            protocol = selectedRow?.typeDescription,
+                            traffic = selectedRow?.let { trafficFromRemarks(it.remarks) },
+                            onHome = { tab = LuxeTab.Home },
+                        )
+                    }
                     LuxeTab.Settings -> LuxeSettings()
                     LuxeTab.Servers -> LuxeServers(
                         rows = allRows.map { it.second },

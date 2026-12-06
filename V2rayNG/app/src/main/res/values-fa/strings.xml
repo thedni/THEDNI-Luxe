@@ -637,4 +637,15 @@
     <string name="luxe_lang_en">English</string>
     <string name="luxe_connected_time">مدت اتصال</string>
     <string name="luxe_no_servers">هنوز سروری نیست. یک کانفیگ اضافه کن.</string>
+    <string name="luxe_map_you_are_in">شما در %1$s هستید</string>
+    <string name="luxe_map_not_connected">متصل نیستید</string>
+    <string name="luxe_map_ip">آی‌پی سرور</string>
+    <string name="luxe_map_port">پورت</string>
+    <string name="luxe_map_protocol">پروتکل</string>
+    <string name="luxe_map_traffic">حجم مصرف‌شده</string>
+    <string name="luxe_map_local_time">ساعت محلی</string>
+    <string name="luxe_map_full_route">نمایش کل مسیر</string>
+    <string name="luxe_map_zoom_in">نزدیک شدن به سرور</string>
+    <string name="luxe_map_back_home">بازگشت به خانه</string>
+    <string name="luxe_map_origin">مبدأ: ایران</string>
 </resources>
