@@ -1,5 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import android.net.TrafficStats
+import android.os.Process
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,7 +38,9 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -98,6 +103,50 @@ fun MainScreen(
     val currentGroup by currentGroupFlow.collectAsStateWithLifecycle()
     val selectedName = rememberServerName(selectedGuid, currentGroup.rows)
     val countryCode = displayedCountryCode(isRunning, uiState.status, selectedName)
+
+    var tab by rememberSaveable { mutableStateOf(LuxeTab.Servers) }
+    val pings = remember { mutableStateListOf<Float>() }
+    val down = remember { mutableStateListOf<Float>() }
+    val up = remember { mutableStateListOf<Float>() }
+
+    // Real round-trip time through the proxy, measured while the signal page is open.
+    LaunchedEffect(tab, isRunning) {
+        if (tab != LuxeTab.Signal || !isRunning) return@LaunchedEffect
+        while (true) {
+            onAction(MainAction.TestCurrentServer)
+            delay(PING_INTERVAL_MILLIS)
+        }
+    }
+    val status = uiState.status
+    LaunchedEffect(status) {
+        // The second report of a test adds the exit IP and repeats the same delay.
+        if (status is MainStatus.ConnectionTest && status.result.delayMillis >= 0 &&
+            status.result.country == null && status.result.ipAddress == null
+        ) {
+            pings.add(status.result.delayMillis.toFloat())
+            while (pings.size > MAX_SAMPLES) pings.removeAt(0)
+        }
+    }
+    // Speed from this app's own traffic counters, which cover the connection to the server.
+    LaunchedEffect(tab, isRunning) {
+        if (tab != LuxeTab.Signal || !isRunning) return@LaunchedEffect
+        val uid = Process.myUid()
+        var lastRx = TrafficStats.getUidRxBytes(uid)
+        var lastTx = TrafficStats.getUidTxBytes(uid)
+        while (true) {
+            delay(1_000)
+            val rx = TrafficStats.getUidRxBytes(uid)
+            val tx = TrafficStats.getUidTxBytes(uid)
+            if (rx != TrafficStats.UNSUPPORTED.toLong() && lastRx != TrafficStats.UNSUPPORTED.toLong()) {
+                down.add(((rx - lastRx) / 1024f).coerceAtLeast(0f))
+                up.add(((tx - lastTx) / 1024f).coerceAtLeast(0f))
+                while (down.size > MAX_SAMPLES) down.removeAt(0)
+                while (up.size > MAX_SAMPLES) up.removeAt(0)
+            }
+            lastRx = rx
+            lastTx = tx
+        }
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
@@ -198,22 +247,34 @@ fun MainScreen(
                         }
                     )
                 },
+                bottomBar = {
+                    LuxeBottomNav(
+                        selected = tab,
+                        onSelect = { tab = it },
+                        onSettings = { onNavigate(MainDestination.Settings) },
+                        onAction = onAction
+                    )
+                },
                 floatingActionButton = {},
             ) { innerPadding ->
                 val layoutDirection = LocalLayoutDirection.current
 
-                // No bottom padding here: the lists scroll behind the navigation bar.
                 BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
                         .padding(
                             start = innerPadding.calculateStartPadding(layoutDirection),
                             top = innerPadding.calculateTopPadding(),
-                            end = innerPadding.calculateEndPadding(layoutDirection)
+                            end = innerPadding.calculateEndPadding(layoutDirection),
+                            bottom = innerPadding.calculateBottomPadding()
                         )
                 ) {
                     val compact = maxHeight < COMPACT_HEIGHT
                     Column(Modifier.fillMaxSize()) {
+                        when (tab) {
+                            LuxeTab.Signal -> LuxeSignal(isRunning, pings.toList(), down.toList(), up.toList())
+                            LuxeTab.Map -> LuxeMap(countryCode)
+                            LuxeTab.Servers -> {
                         // The search keyboard needs the room, so the hero steps aside while searching.
                         if (!showSearch) {
                             LuxeHero(
@@ -264,9 +325,11 @@ fun MainScreen(
                                         shareTarget = Triple(guid, profile, true)
                                     },
                                     contentPadding = PaddingValues(
-                                        bottom = innerPadding.calculateBottomPadding() + 8.dp
+                                        bottom = 8.dp
                                     )
                                 )
+                            }
+                        }
                             }
                         }
                     }
@@ -277,3 +340,4 @@ fun MainScreen(
 }
 
 private val COMPACT_HEIGHT = 560.dp
+private const val PING_INTERVAL_MILLIS = 4_000L

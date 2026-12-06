@@ -594,4 +594,26 @@
     <string name="action_more">بیشتر</string>
     <string name="action_clear">پاک کردن</string>
     <string name="connection_connected_tv">متصل است</string>
+    <string name="luxe_nav_servers">سرورها</string>
+    <string name="luxe_nav_signal">سیگنال</string>
+    <string name="luxe_nav_map">نقشه</string>
+    <string name="luxe_nav_settings">تنظیمات</string>
+    <string name="luxe_nav_add">افزودن کانفیگ</string>
+    <string name="luxe_signal_title">سیگنال زنده</string>
+    <string name="luxe_ping">پینگ</string>
+    <string name="luxe_min">کمترین</string>
+    <string name="luxe_avg">میانگین</string>
+    <string name="luxe_max">بیشترین</string>
+    <string name="luxe_download">دانلود</string>
+    <string name="luxe_upload">آپلود</string>
+    <string name="luxe_not_connected_hint">برای دیدن داده زنده وصل شو</string>
+    <string name="luxe_map_title">نقشه زنده</string>
+    <string name="luxe_map_from">موقعیت شما (تهران)</string>
+    <string name="luxe_map_to">خروجی: %1$s</string>
+    <string name="luxe_map_credit">تصویر: NASA Earth Observatory</string>
+    <string name="luxe_ping_unit">ms</string>
+    <string name="luxe_speed_unit">KB/s</string>
+    <string name="luxe_ping_chart">نمودار لحظه‌ای پینگ</string>
+    <string name="luxe_speed_chart">نمودار لحظه‌ای سرعت</string>
+    <string name="luxe_map_alt">نقشه جهان با مسیر تا کشور سرور</string>
 </resources>

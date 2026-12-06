@@ -597,4 +597,26 @@
     <string name="connection_connected_tv">Connected</string>
     <string name="luxe_switch_to_english" translatable="false">EN</string>
     <string name="luxe_switch_to_persian" translatable="false">فا</string>
+    <string name="luxe_nav_servers">Servers</string>
+    <string name="luxe_nav_signal">Signal</string>
+    <string name="luxe_nav_map">Map</string>
+    <string name="luxe_nav_settings">Settings</string>
+    <string name="luxe_nav_add">Add config</string>
+    <string name="luxe_signal_title">Live signal</string>
+    <string name="luxe_ping">Ping</string>
+    <string name="luxe_min">Min</string>
+    <string name="luxe_avg">Avg</string>
+    <string name="luxe_max">Max</string>
+    <string name="luxe_download">Download</string>
+    <string name="luxe_upload">Upload</string>
+    <string name="luxe_not_connected_hint">Connect to see live data</string>
+    <string name="luxe_map_title">Live map</string>
+    <string name="luxe_map_from">Your location (Tehran)</string>
+    <string name="luxe_map_to">Exit: %1$s</string>
+    <string name="luxe_map_credit">Image: NASA Earth Observatory</string>
+    <string name="luxe_ping_unit">ms</string>
+    <string name="luxe_speed_unit">KB/s</string>
+    <string name="luxe_ping_chart">Live ping chart</string>
+    <string name="luxe_speed_chart">Live speed chart</string>
+    <string name="luxe_map_alt">World map with the route to the server country</string>
 </resources>
