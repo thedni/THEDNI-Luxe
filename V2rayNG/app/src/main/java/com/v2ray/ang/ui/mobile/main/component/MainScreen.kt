@@ -5,25 +5,20 @@ import android.os.Process
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,8 +36,10 @@ import com.v2ray.ang.vm.MainViewModel
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val COMPACT_HEIGHT = 560.dp
@@ -65,12 +62,6 @@ fun MainScreen(
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    var showDelAllConfirm by remember { mutableStateOf(false) }
-    var showDelDuplicateConfirm by remember { mutableStateOf(false) }
-    var showDelInvalidConfirm by remember { mutableStateOf(false) }
-    var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -91,7 +82,24 @@ fun MainScreen(
     val selectedName = rememberServerName(selectedGuid, currentGroup.rows)
     val countryCode = displayedCountryCode(isRunning, uiState.status, selectedName)
 
-    var tab by rememberSaveable { mutableStateOf(LuxeTab.Servers) }
+    val groupIds = groups.map { it.id }
+    val allRowsFlow = remember(groupIds, mainViewModel) {
+        if (groupIds.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            combine(groupIds.map { id -> mainViewModel.serverGroupState(id).map { state -> state.rows.map { id to it } } }) { parts ->
+                parts.toList().flatten()
+            }
+        }
+    }
+    val allRows by allRowsFlow.collectAsStateWithLifecycle(emptyList())
+
+    var tab by rememberSaveable { mutableStateOf(LuxeTab.Home) }
+    // Elapsed-realtime moment the connection came up; 0 while disconnected.
+    var connectedSince by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(isRunning) {
+        if (!isRunning) connectedSince = 0L else if (connectedSince == 0L) connectedSince = SystemClock.elapsedRealtime()
+    }
     val pings = remember { mutableStateListOf<Float>() }
     val down = remember { mutableStateListOf<Float>() }
     val up = remember { mutableStateListOf<Float>() }
@@ -150,15 +158,15 @@ fun MainScreen(
     }
 
     MainDialogs(
-        showDelAllConfirm = showDelAllConfirm,
-        onDismissDelAll = { showDelAllConfirm = false },
-        onConfirmDelAll = { showDelAllConfirm = false; onAction(MainAction.RemoveAllServers) },
-        showDelDuplicateConfirm = showDelDuplicateConfirm,
-        onDismissDelDuplicate = { showDelDuplicateConfirm = false },
-        onConfirmDelDuplicate = { showDelDuplicateConfirm = false; onAction(MainAction.RemoveDuplicateServers) },
-        showDelInvalidConfirm = showDelInvalidConfirm,
-        onDismissDelInvalid = { showDelInvalidConfirm = false },
-        onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
+        showDelAllConfirm = false,
+        onDismissDelAll = {},
+        onConfirmDelAll = {},
+        showDelDuplicateConfirm = false,
+        onDismissDelDuplicate = {},
+        onConfirmDelDuplicate = {},
+        showDelInvalidConfirm = false,
+        onDismissDelInvalid = {},
+        onConfirmDelInvalid = {},
         showRemoveConfirm = showRemoveConfirm,
         onDismissRemove = { showRemoveConfirm = null },
         onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
@@ -178,112 +186,62 @@ fun MainScreen(
     if (shareQRCodeBitmap != null) {
         QRCodeDialog(bitmap = shareQRCodeBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
     }
-    if (showSubscriptionUpdateDialog) {
-        SubscriptionUpdateDialog(
-            onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
-            onUpdated = {
-                onAction(MainAction.RefreshGroups)
-                mainViewModel.refreshSelectedGuid()
-            },
-            onDismiss = { showSubscriptionUpdateDialog = false }
-        )
-    }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            MainDrawerContent(
-                drawerState = drawerState,
-                onNavigate = { route ->
-                    scope.launch { drawerState.close() }
-                    onNavigate(route)
-                }
-            )
-        }
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            LuxeBackdrop(countryCode)
-            Scaffold(
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onBackground,
-                contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
-                topBar = { MainTopBar(isLoading = isLoading) },
-                bottomBar = {
-                    LuxeBottomNav(
-                        selected = tab,
-                        onSelect = { tab = it },
-                        onSettings = { scope.launch { drawerState.open() } },
-                        onImport = onAction,
-                        onMore = { action ->
-                            when (action) {
-                                MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                                MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                                MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                                MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                                MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                                MainMoreMenuAction.LocateSelected -> {
-                                    tab = LuxeTab.Servers
-                                    onAction(MainAction.LocateSelectedServer)
-                                }
-                                MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                                MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                                MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                                MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
-                                MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
-                            }
-                        }
+    Box(Modifier.fillMaxSize()) {
+        LuxeBackdrop(countryCode)
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
+            topBar = { MainTopBar(isLoading = isLoading) },
+            bottomBar = {
+                LuxeBottomNav(selected = tab, onSelect = { tab = it }, onImport = onAction)
+            },
+        ) { innerPadding ->
+            val layoutDirection = LocalLayoutDirection.current
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        top = innerPadding.calculateTopPadding(),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
                     )
-                },
-            ) { innerPadding ->
-                val layoutDirection = LocalLayoutDirection.current
-                BoxWithConstraints(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(
-                            start = innerPadding.calculateStartPadding(layoutDirection),
-                            top = innerPadding.calculateTopPadding(),
-                            end = innerPadding.calculateEndPadding(layoutDirection),
-                            bottom = innerPadding.calculateBottomPadding()
-                        )
-                ) {
-                    val compact = maxHeight < COMPACT_HEIGHT
-                    when (tab) {
-                        LuxeTab.Signal -> LuxeSignal(isRunning, pings.toList(), down.toList(), up.toList())
-                        LuxeTab.Map -> LuxeMap(countryCode)
-                        LuxeTab.Servers -> Column(Modifier.fillMaxSize()) {
-                            LuxeHero(
-                                countryCode = countryCode,
-                                serverName = selectedName,
-                                statusText = if (!isRunning && uiState.status == MainStatus.Disconnected) {
-                                    stringResource(R.string.luxe_ready)
-                                } else {
-                                    displayText
-                                },
-                                isRunning = isRunning,
-                                compact = compact,
-                                onToggle = { onAction(MainAction.ToggleService) },
-                                onStatusClick = { onAction(MainAction.TestCurrentServer) }
-                            )
-                            Spacer(Modifier.weight(1f))
-                            if (groups.size > 1) {
-                                GroupTabBar(
-                                    groups = groups,
-                                    selectedTabIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
-                                        .coerceAtLeast(0),
-                                    mainViewModel = mainViewModel,
-                                    onTabClick = { index -> onAction(MainAction.SelectGroup(groups[index].id)) }
-                                )
+            ) {
+                val compact = maxHeight < COMPACT_HEIGHT
+                when (tab) {
+                    LuxeTab.Signal -> LuxeSignal(isRunning, pings.toList(), down.toList(), up.toList(), connectedSince)
+                    LuxeTab.Map -> LuxeMap(countryCode)
+                    LuxeTab.Settings -> LuxeSettings()
+                    LuxeTab.Servers -> LuxeServers(
+                        rows = allRows.map { it.second },
+                        selectedGuid = selectedGuid,
+                        isTesting = uiState.isTesting,
+                        onSelect = { guid ->
+                            allRows.firstOrNull { it.second.guid == guid }?.first?.let { groupId ->
+                                if (groupId != uiState.selectedGroupId) onAction(MainAction.SelectGroup(groupId))
                             }
-                            ServerChipRow(
-                                rows = currentGroup.rows,
-                                selectedGuid = selectedGuid,
-                                locateTarget = uiState.locateTarget?.takeIf { it.groupId == uiState.selectedGroupId },
-                                onLocateHandled = { uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) } },
-                                onSelect = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                onMore = { guid, profile -> shareTarget = Triple(guid, profile, true) }
-                            )
-                        }
-                    }
+                            onAction(MainAction.SelectServer(guid))
+                        },
+                        onMore = { guid, profile -> shareTarget = Triple(guid, profile, true) },
+                        onPaste = { onAction(MainAction.ImportClipboard) },
+                        onScan = { onAction(MainAction.ImportQRcode) },
+                        onPingAll = { onAction(MainAction.TestAllServers) },
+                    )
+                    LuxeTab.Home -> LuxeHero(
+                        countryCode = countryCode,
+                        serverName = selectedName,
+                        statusText = if (!isRunning && uiState.status == MainStatus.Disconnected) {
+                            stringResource(R.string.luxe_ready)
+                        } else {
+                            displayText
+                        },
+                        isRunning = isRunning,
+                        compact = compact,
+                        onToggle = { onAction(MainAction.ToggleService) },
+                        onStatusClick = { onAction(MainAction.TestCurrentServer) }
+                    )
                 }
             }
         }

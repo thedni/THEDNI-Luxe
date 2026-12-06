@@ -95,6 +95,20 @@ internal fun flagEmoji(code: String): String =
         .map { String(Character.toChars(FIRST_INDICATOR + (it - 'A'))) }
         .joinToString("")
 
+internal enum class PingLevel { Untested, Good, Medium, High, Failed }
+
+private const val GOOD_PING_MILLIS = 200L
+private const val MEDIUM_PING_MILLIS = 500L
+
+/** Green below 200 ms, yellow below 500 ms, red from 500 ms; a negative value means no response. */
+internal fun pingLevel(delayMillis: Long): PingLevel = when {
+    delayMillis == 0L -> PingLevel.Untested
+    delayMillis < 0L -> PingLevel.Failed
+    delayMillis < GOOD_PING_MILLIS -> PingLevel.Good
+    delayMillis < MEDIUM_PING_MILLIS -> PingLevel.Medium
+    else -> PingLevel.High
+}
+
 /** Longer bar means a faster server; an untested server has no bar and a failed one a short stub. */
 internal fun pingBarFraction(delayMillis: Long): Float = when {
     delayMillis == 0L -> 0f

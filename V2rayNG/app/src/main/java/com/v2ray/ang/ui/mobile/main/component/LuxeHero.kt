@@ -158,7 +158,7 @@ internal fun rememberServerName(guid: String?, rows: List<ServerRowUiModel>): St
 
 /** Drawn flag where one is bundled, the emoji flag for every other country, a globe if unknown. */
 @Composable
-private fun Flag(code: String?, emojiSize: Int, modifier: Modifier = Modifier) {
+internal fun Flag(code: String?, emojiSize: Int, modifier: Modifier = Modifier) {
     val drawable = flagDrawable(code)
     Box(modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         if (drawable != null) {
@@ -392,27 +392,5 @@ private fun ConnectButton(isRunning: Boolean, pending: Boolean, size: Dp, onClic
                 maxLines = 2
             )
         }
-    }
-}
-
-/** One-tap switch between Persian and English; other languages stay available in Settings. */
-@Composable
-internal fun LuxeLanguageButton() {
-    val persian = LocalConfiguration.current.locales[0].language == "fa"
-    val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier
-            .size(width = 56.dp, height = 44.dp)
-            .clip(shape)
-            .border(1.dp, LuxeGold.copy(alpha = 0.5f), shape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .clickable(role = Role.Button) { AppLocaleManager.setApplicationLanguage(if (persian) "en" else "fa") },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            stringResource(if (persian) R.string.luxe_switch_to_english else R.string.luxe_switch_to_persian),
-            color = LuxeGold,
-            fontWeight = FontWeight.Bold
-        )
     }
 }

@@ -30,7 +30,7 @@ fun MainTopBar(isLoading: Boolean) {
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -40,7 +40,6 @@ fun MainTopBar(isLoading: Boolean) {
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 7.sp
             )
-            LuxeLanguageButton()
         }
         AnimatedVisibility(visible = isLoading, enter = expandVertically(), exit = shrinkVertically()) {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = LuxeGold)

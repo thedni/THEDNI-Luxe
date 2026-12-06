@@ -624,4 +624,20 @@
     <string name="luxe_disconnect">Disconnect</string>
     <string name="luxe_ready">Ready to connect</string>
     <string name="luxe_no_ping">—</string>
+    <string name="luxe_nav_home">Home</string>
+    <string name="luxe_import_qr">Import from QR code</string>
+    <string name="luxe_import_clipboard">Import from clipboard</string>
+    <string name="luxe_paste_config">Paste config</string>
+    <string name="luxe_scan_qr">Scan QR</string>
+    <string name="luxe_my_servers">My servers</string>
+    <string name="luxe_servers_count">%1$d servers</string>
+    <string name="luxe_ping_all">Ping all</string>
+    <string name="luxe_selected">Selected</string>
+    <string name="luxe_no_response">No response</string>
+    <string name="luxe_settings_title">Settings</string>
+    <string name="luxe_language">App language</string>
+    <string name="luxe_lang_fa">فارسی</string>
+    <string name="luxe_lang_en">English</string>
+    <string name="luxe_connected_time">Connected time</string>
+    <string name="luxe_no_servers">No servers yet. Add a config to start.</string>
 </resources>

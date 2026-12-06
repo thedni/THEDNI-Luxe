@@ -13,7 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,8 +105,16 @@ internal fun LuxeSignal(
     pings: List<Float>,
     down: List<Float>,
     up: List<Float>,
+    connectedSince: Long,
     modifier: Modifier = Modifier
 ) {
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(connectedSince) {
+        while (true) {
+            now = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
     val pingScale = chartScale(pings, MIN_PING_SCALE, 50f)
     val speedScale = chartScale(down + up, MIN_SPEED_SCALE, 100f)
     val pingAlt = stringResource(R.string.luxe_ping_chart)
@@ -115,6 +130,15 @@ internal fun LuxeSignal(
         Text(stringResource(R.string.luxe_signal_title), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         if (!isRunning) {
             Text(stringResource(R.string.luxe_not_connected_hint), color = Color(0xFFB7B3C4))
+        }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (isRunning && connectedSince > 0) formatDuration(now - connectedSince) else "--:--:--",
+                fontSize = 44.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 3.sp
+            )
+            Text(stringResource(R.string.luxe_connected_time), color = Color(0xFFB7B3C4), fontSize = 12.sp)
         }
         Card {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -174,3 +198,9 @@ internal fun LuxeSignal(
 }
 
 internal const val MAX_SAMPLES = 60
+
+/** Elapsed time as HH:MM:SS. */
+internal fun formatDuration(millis: Long): String {
+    val total = (millis / 1000).coerceAtLeast(0)
+    return "%02d:%02d:%02d".format(total / 3600, total % 3600 / 60, total % 60)
+}

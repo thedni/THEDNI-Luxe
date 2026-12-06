@@ -621,4 +621,20 @@
     <string name="luxe_disconnect">قطع اتصال</string>
     <string name="luxe_ready">آماده اتصال</string>
     <string name="luxe_no_ping">—</string>
+    <string name="luxe_nav_home">خانه</string>
+    <string name="luxe_import_qr">وارد کردن از QR کد</string>
+    <string name="luxe_import_clipboard">وارد کردن از کلیپ‌بورد</string>
+    <string name="luxe_paste_config">چسباندن کانفیگ</string>
+    <string name="luxe_scan_qr">اسکن QR</string>
+    <string name="luxe_my_servers">سرورهای من</string>
+    <string name="luxe_servers_count">%1$d سرور</string>
+    <string name="luxe_ping_all">تست پینگ همه</string>
+    <string name="luxe_selected">منتخب</string>
+    <string name="luxe_no_response">بدون پاسخ</string>
+    <string name="luxe_settings_title">تنظیمات</string>
+    <string name="luxe_language">زبان برنامه</string>
+    <string name="luxe_lang_fa">فارسی</string>
+    <string name="luxe_lang_en">English</string>
+    <string name="luxe_connected_time">مدت اتصال</string>
+    <string name="luxe_no_servers">هنوز سروری نیست. یک کانفیگ اضافه کن.</string>
 </resources>
