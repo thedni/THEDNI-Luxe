@@ -25,6 +25,54 @@ jobs:
         fetch-depth: '0'
         persist-credentials: false
 
+    - name: THEDNI branding
+      run: |
+        python3 - <<'PY'
+        import re, glob, os, pathlib
+        app = pathlib.Path('V2rayNG/app')
+        def sub(path, old, new):
+            t = path.read_text(encoding='utf-8')
+            assert old in t, f'{old} not found in {path}'
+            path.write_text(t.replace(old, new), encoding='utf-8')
+
+        # separate app id, so it installs next to other apps
+        sub(app/'build.gradle.kts', 'applicationId = "com.v2ray.ang"', 'applicationId = "com.v2ray.ang.thedni"')
+        sub(app/'src/main/res/xml/shortcuts.xml', 'android:targetPackage="com.v2ray.ang"', 'android:targetPackage="com.v2ray.ang.thedni"')
+
+        # app name
+        for f in glob.glob('V2rayNG/app/src/*/res/values*/strings.xml'):
+            p = pathlib.Path(f)
+            p.write_text(re.sub(r'(name="app_name"[^>]*>)v2rayNG', r'\1THEDNI', p.read_text(encoding='utf-8')), encoding='utf-8')
+
+        # icon: gold T inside a ring, on black
+        def vector(background):
+            bg = '<path android:fillColor="#FF07070C" android:pathData="M0,0h108v108h-108z"/>' if background else ''
+            return f'''<?xml version="1.0" encoding="utf-8"?>
+        <vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            {bg}
+            <path android:strokeColor="#FFE8C98A" android:strokeWidth="2.5" android:pathData="M54,26a28,28 0,1 1,-0.1 0z"/>
+            <path android:fillColor="#FFF6E2B3" android:pathData="M39,40h30v7h-11.5v24h-7v-24h-11.5z"/>
+        </vector>
+        '''
+        res = app/'src/main/res'
+        for f in res.glob('mipmap-*dpi/ic_launcher*.png'):
+            f.unlink()
+        (res/'mipmap-anydpi').mkdir(exist_ok=True)
+        (res/'mipmap-anydpi/ic_launcher.xml').write_text(vector(True))
+        (res/'mipmap-anydpi/ic_launcher_round.xml').write_text(vector(True))
+        (res/'mipmap-anydpi/ic_launcher_foreground.xml').write_text(vector(False))
+        n = 0
+        for f in res.glob('values*/*.xml'):
+            t = f.read_text(encoding='utf-8')
+            t2 = re.sub(r'(<color name="ic_launcher_background">)[^<]*(<)', r'\g<1>#07070C\g<2>', t)
+            if t2 != t or '<color name="ic_launcher_background">' in t:
+                f.write_text(t2, encoding='utf-8'); n += 1
+        assert n, 'icon background color not found'
+        print('THEDNI branding applied')
+        PY
+
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
       with:
