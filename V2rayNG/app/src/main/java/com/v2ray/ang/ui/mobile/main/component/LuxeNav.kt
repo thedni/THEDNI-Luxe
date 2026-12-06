@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,8 +69,8 @@ internal fun LuxeBottomNav(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NavItem(R.drawable.ic_luxe_servers, stringResource(R.string.luxe_nav_servers), selected == LuxeTab.Servers) { onSelect(LuxeTab.Servers) }
-        NavItem(R.drawable.ic_luxe_signal, stringResource(R.string.luxe_nav_signal), selected == LuxeTab.Signal) { onSelect(LuxeTab.Signal) }
+        NavItem(R.drawable.ic_luxe_servers, stringResource(R.string.luxe_nav_servers), selected == LuxeTab.Servers, modifier = Modifier.weight(1f)) { onSelect(LuxeTab.Servers) }
+        NavItem(R.drawable.ic_luxe_signal, stringResource(R.string.luxe_nav_signal), selected == LuxeTab.Signal, modifier = Modifier.weight(1f)) { onSelect(LuxeTab.Signal) }
         Box(Modifier.weight(1f)) {
             NavItem(R.drawable.ic_luxe_add, stringResource(R.string.luxe_nav_add), showMenu, big = true, modifier = Modifier.fillMaxWidth()) {
                 showMenu = true
@@ -95,16 +94,15 @@ internal fun LuxeBottomNav(
                 }
             }
         }
-        NavItem(R.drawable.ic_luxe_map, stringResource(R.string.luxe_nav_map), selected == LuxeTab.Map) { onSelect(LuxeTab.Map) }
-        NavItem(R.drawable.ic_luxe_settings, stringResource(R.string.luxe_nav_settings), false, onClick = onSettings)
+        NavItem(R.drawable.ic_luxe_map, stringResource(R.string.luxe_nav_map), selected == LuxeTab.Map, modifier = Modifier.weight(1f)) { onSelect(LuxeTab.Map) }
+        NavItem(R.drawable.ic_luxe_settings, stringResource(R.string.luxe_nav_settings), false, modifier = Modifier.weight(1f), onClick = onSettings)
     }
 }
 
 @Composable
-private fun RowScope.NavItem(icon: Int, label: String, active: Boolean, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun NavItem(icon: Int, label: String, active: Boolean, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .weight(1f)
             .clip(RoundedCornerShape(18.dp))
             .selectable(selected = active, role = Role.Tab, onClick = onClick)
             .padding(vertical = 4.dp),
