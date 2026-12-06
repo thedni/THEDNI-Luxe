@@ -1,11 +1,11 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -56,11 +59,8 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
-import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
-import com.v2ray.ang.ui.mobile.compose.colorConfigType
-import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -148,10 +148,7 @@ fun GroupPagerPage(
     doubleColumnDisplay: Boolean,
     searchQuery: String,
     onSelectServer: (String) -> Unit,
-    onEditServer: (String, ProfileItem) -> Unit,
-    onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
-    onRemoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues
 ) {
     val groupStateFlow = remember(groupId) {
@@ -162,17 +159,11 @@ fun GroupPagerPage(
     val groupLocateTarget = locateTarget?.takeIf { it.groupId == groupId }
     val actions = remember(
         onSelectServer,
-        onEditServer,
-        onShareServer,
         onMoreServer,
-        onRemoveServer,
     ) {
         ServerRowActions(
             select = onSelectServer,
-            edit = onEditServer,
-            share = onShareServer,
             more = onMoreServer,
-            remove = onRemoveServer,
         )
     }
 
@@ -193,10 +184,7 @@ fun GroupPagerPage(
 
 private class ServerRowActions(
     val select: (String) -> Unit,
-    val edit: (String, ProfileItem) -> Unit,
-    val share: (String, ProfileItem) -> Unit,
     val more: (String, ProfileItem) -> Unit,
-    val remove: (String, String) -> Unit,
 )
 
 @Composable
@@ -236,12 +224,7 @@ private fun ServerListPage(
         ) {
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
                 val content: @Composable () -> Unit = {
-                    ServerItemColumn(
-                        row = row,
-                        isSelected = row.guid == selectedGuid,
-                        doubleColumnDisplay = true,
-                        actions = actions
-                    )
+                    ServerListItem(row = row, isSelected = row.guid == selectedGuid, actions = actions)
                 }
                 if (canReorder && reorderableGridState != null) {
                     ReorderableItem(
@@ -280,30 +263,16 @@ private fun ServerListPage(
                         reorderableState,
                         key = row.guid
                     ) { isDragging ->
-                        val itemScope = this
-                        // ReorderableItem is a Box, so a bare divider would be drawn over the top of the
-                        // row (including the first one); the Column puts it below the row instead.
-                        Column {
-                            ReorderableListItem(
-                                scope = itemScope,
-                                isDragging = isDragging
-                            ) {
-                                ServerItemRow(
-                                    row = row,
-                                    isSelected = row.guid == selectedGuid,
-                                    actions = actions
-                                )
-                            }
-                            ItemDivider()
+                        ReorderableListItem(
+                            scope = this,
+                            isDragging = isDragging,
+                            containerColor = Color.Transparent
+                        ) {
+                            ServerListItem(row = row, isSelected = row.guid == selectedGuid, actions = actions)
                         }
                     }
                 } else {
-                    ServerItemRow(
-                        row = row,
-                        isSelected = row.guid == selectedGuid,
-                        actions = actions
-                    )
-                    ItemDivider()
+                    ServerListItem(row = row, isSelected = row.guid == selectedGuid, actions = actions)
                 }
             }
         }
@@ -345,43 +314,11 @@ private fun LocateTargetEffect(
 }
 
 @Composable
-private fun ServerItemRow(
-    row: ServerRowUiModel,
-    isSelected: Boolean,
-    actions: ServerRowActions
-) {
-    ServerListItem(
-        row = row,
-        isSelected = isSelected,
-        doubleColumnDisplay = false,
-        actions = actions
-    )
-}
-
-@Composable
-private fun ServerItemColumn(
-    row: ServerRowUiModel,
-    isSelected: Boolean,
-    doubleColumnDisplay: Boolean,
-    actions: ServerRowActions
-) {
-    Column {
-        ServerListItem(
-            row = row,
-            isSelected = isSelected,
-            doubleColumnDisplay = doubleColumnDisplay,
-            actions = actions
-        )
-        ItemDivider()
-    }
-}
-
-@Composable
 private fun ServerListItem(
     row: ServerRowUiModel,
     isSelected: Boolean,
-    doubleColumnDisplay: Boolean,
-    actions: ServerRowActions
+    actions: ServerRowActions,
+    modifier: Modifier = Modifier
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
@@ -393,113 +330,79 @@ private fun ServerListItem(
     } else {
         null
     }
-    Row(
-        modifier = Modifier
+    val shape = RoundedCornerShape(20.dp)
+    val pingColor = if (row.testDelayMillis < 0L) colorPingRed else LuxeMint
+    Column(
+        modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(if (isSelected) LuxeGold.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.06f))
+            .border(1.dp, if (isSelected) LuxeGold else Color.White.copy(alpha = 0.14f), shape)
             .semantics {
                 if (selectedStateDescription != null) {
                     stateDescription = selectedStateDescription
                 }
             }
             .clickable { actions.select(row.guid) }
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 12.dp)
     ) {
-        Box(
-            Modifier
-                .width(10.dp)
-                .fillMaxHeight()
-        ) {
-            if (isSelected) {
-                Row {
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        Modifier
-                            .width(4.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 10.dp)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (row.subscriptionBadge.isNotBlank()) {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(LuxeGold.copy(alpha = 0.2f)), Alignment.Center
+                ) {
+                    Text(row.subscriptionBadge.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LuxeGold)
                 }
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(40.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_more_vert_24dp),
+                    stringResource(R.string.acc_more),
+                    Modifier.size(22.dp)
+                )
             }
         }
-
-        Column(
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                row.typeDescription,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                testResult,
+                style = MaterialTheme.typography.bodySmall,
+                color = pingColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(
             Modifier
-                .weight(1f)
-                .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+                .fillMaxWidth()
+                .padding(end = 8.dp)
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.1f))
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (doubleColumnDisplay) {
-                    IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_more_vert_24dp),
-                            stringResource(R.string.acc_more),
-                            Modifier.size(24.dp)
-                        )
-                    }
-                } else {
-                    IconButton(onClick = { actions.share(row.guid, row.profile) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_share_24dp),
-                            stringResource(R.string.title_configuration_share),
-                            Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(onClick = { actions.edit(row.guid, row.profile) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_edit_24dp),
-                            stringResource(R.string.acc_edit),
-                            Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(onClick = { actions.remove(row.guid, row.remarks) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_delete_24dp),
-                            stringResource(R.string.acc_delete),
-                            Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (row.subscriptionBadge.isNotBlank()) {
-                    Box(
-                        Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)), Alignment.Center
-                    ) {
-                        Text(row.subscriptionBadge.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Text(
-                    row.statistics,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    row.typeDescription,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorConfigType,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    testResult,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            val fraction = pingBarFraction(row.testDelayMillis)
+            if (fraction > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(LuxeGold, pingColor)))
                 )
             }
         }

@@ -595,4 +595,6 @@
     <string name="action_more">More</string>
     <string name="action_clear">Clear</string>
     <string name="connection_connected_tv">Connected</string>
+    <string name="luxe_switch_to_english" translatable="false">EN</string>
+    <string name="luxe_switch_to_persian" translatable="false">فا</string>
 </resources>
