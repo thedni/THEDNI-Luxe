@@ -96,7 +96,7 @@ internal fun LuxeMap(countryCode: String?, modifier: Modifier = Modifier) {
             val h = constraints.maxHeight.toFloat()
             // The whole height shows pole to pole; the width is a window centred between the two ends.
             val mapW = h * 2f
-            val centerLon = if (dest != null) (HOME.first + dest.first) / 2 else HOME.first
+            val centerLon = (if (dest != null) (HOME.first + dest.first) / 2 else HOME.first).toFloat()
             val offX = (w / 2 - (centerLon + 180) / 360 * mapW).coerceIn(min(0f, w - mapW), max(0f, w - mapW))
             fun point(c: Pair<Double, Double>) =
                 Offset(offX + ((c.first + 180) / 360 * mapW).toFloat(), ((90 - c.second) / 180 * h).toFloat())
