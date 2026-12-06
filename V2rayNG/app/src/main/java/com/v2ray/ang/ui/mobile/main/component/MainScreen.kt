@@ -2,16 +2,15 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import android.net.TrafficStats
 import android.os.Process
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
@@ -25,24 +24,31 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val COMPACT_HEIGHT = 560.dp
+private const val PING_INTERVAL_MILLIS = 500L
+private const val SPEED_INTERVAL_MILLIS = 300L
+private const val AUTO_PING_DELAY_MILLIS = 800L
 
 @Composable
 fun MainScreen(
@@ -56,14 +62,11 @@ fun MainScreen(
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
-    val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var showSearch by rememberSaveable { mutableStateOf(false) }
-    val searchQuery = uiState.searchQuery
     var showDelAllConfirm by remember { mutableStateOf(false) }
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
@@ -81,22 +84,6 @@ fun MainScreen(
         }
     }
 
-    val pagerState = rememberPagerState(
-        initialPage = 0,
-        pageCount = { groups.size.coerceAtLeast(1) }
-    )
-
-    LaunchedEffect(groups, uiState.selectedGroupId) {
-        if (groups.isEmpty()) return@LaunchedEffect
-        val selectedIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
-            .takeIf { it >= 0 } ?: 0
-        if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
-            pagerState.scrollToPage(selectedIndex)
-        }
-    }
-
-    val latestGroups by rememberUpdatedState(groups)
-
     val currentGroupFlow = remember(uiState.selectedGroupId, mainViewModel) {
         mainViewModel.serverGroupState(uiState.selectedGroupId)
     }
@@ -109,22 +96,31 @@ fun MainScreen(
     val down = remember { mutableStateListOf<Float>() }
     val up = remember { mutableStateListOf<Float>() }
 
-    // Real round-trip time through the proxy, measured while the signal page is open.
-    LaunchedEffect(tab, isRunning) {
-        if (tab != LuxeTab.Signal || !isRunning) return@LaunchedEffect
-        while (true) {
-            onAction(MainAction.TestCurrentServer)
-            delay(PING_INTERVAL_MILLIS)
+    // Every server shows a ping without the user asking: one test of the whole group at start.
+    var autoPinged by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(currentGroup.rows.isNotEmpty()) {
+        if (!autoPinged && currentGroup.rows.isNotEmpty()) {
+            autoPinged = true
+            delay(AUTO_PING_DELAY_MILLIS)
+            onAction(MainAction.TestAllServers)
         }
     }
-    val status = uiState.status
-    LaunchedEffect(status) {
-        // The second report of a test adds the exit IP and repeats the same delay.
-        if (status is MainStatus.ConnectionTest && status.result.delayMillis >= 0 &&
-            status.result.country == null && status.result.ipAddress == null
-        ) {
-            pings.add(status.result.delayMillis.toFloat())
-            while (pings.size > MAX_SAMPLES) pings.removeAt(0)
+
+    // Live ping: one small request through the proxy, back to back, while the signal page is open.
+    LaunchedEffect(tab, isRunning) {
+        if (tab != LuxeTab.Signal || !isRunning) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            while (isActive) {
+                val started = SystemClock.elapsedRealtime()
+                val delayMillis = probeDelayMillis()
+                if (delayMillis != null) {
+                    withContext(Dispatchers.Main) {
+                        pings.add(delayMillis.toFloat())
+                        while (pings.size > MAX_SAMPLES) pings.removeAt(0)
+                    }
+                }
+                delay((PING_INTERVAL_MILLIS - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
+            }
         }
     }
     // Speed from this app's own traffic counters, which cover the connection to the server.
@@ -133,30 +129,24 @@ fun MainScreen(
         val uid = Process.myUid()
         var lastRx = TrafficStats.getUidRxBytes(uid)
         var lastTx = TrafficStats.getUidTxBytes(uid)
-        while (true) {
-            delay(1_000)
+        var lastTime = SystemClock.elapsedRealtime()
+        while (isActive) {
+            delay(SPEED_INTERVAL_MILLIS)
+            val now = SystemClock.elapsedRealtime()
             val rx = TrafficStats.getUidRxBytes(uid)
             val tx = TrafficStats.getUidTxBytes(uid)
-            if (rx != TrafficStats.UNSUPPORTED.toLong() && lastRx != TrafficStats.UNSUPPORTED.toLong()) {
-                down.add(((rx - lastRx) / 1024f).coerceAtLeast(0f))
-                up.add(((tx - lastTx) / 1024f).coerceAtLeast(0f))
+            val seconds = (now - lastTime) / 1000f
+            val supported = rx != TrafficStats.UNSUPPORTED.toLong() && lastRx != TrafficStats.UNSUPPORTED.toLong()
+            if (supported && seconds > 0f) {
+                down.add(((rx - lastRx) / 1024f / seconds).coerceAtLeast(0f))
+                up.add(((tx - lastTx) / 1024f / seconds).coerceAtLeast(0f))
                 while (down.size > MAX_SAMPLES) down.removeAt(0)
                 while (up.size > MAX_SAMPLES) up.removeAt(0)
             }
             lastRx = rx
             lastTx = tx
+            lastTime = now
         }
-    }
-
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { page ->
-                val currentGroups = latestGroups
-                if (page in currentGroups.indices) {
-                    onAction(MainAction.SelectGroup(currentGroups[page].id))
-                }
-            }
     }
 
     MainDialogs(
@@ -217,27 +207,24 @@ fun MainScreen(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
-                topBar = {
-                    MainTopBar(
-                        isLoading = isLoading,
-                        showSearch = showSearch,
-                        searchQuery = searchQuery,
-                        onSearchQueryChange = { onAction(MainAction.Search(it)) },
-                        onSearchClose = {
-                            onAction(MainAction.Search(""))
-                            showSearch = false
-                        },
-                        onSearchToggle = { show: Boolean -> showSearch = show },
-                        onMenuClick = { scope.launch { drawerState.open() } },
-                        onAction = onAction,
-                        onMoreMenuAction = { action ->
+                topBar = { MainTopBar(isLoading = isLoading) },
+                bottomBar = {
+                    LuxeBottomNav(
+                        selected = tab,
+                        onSelect = { tab = it },
+                        onSettings = { scope.launch { drawerState.open() } },
+                        onImport = onAction,
+                        onMore = { action ->
                             when (action) {
                                 MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
                                 MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
                                 MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
                                 MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
                                 MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                                MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
+                                MainMoreMenuAction.LocateSelected -> {
+                                    tab = LuxeTab.Servers
+                                    onAction(MainAction.LocateSelectedServer)
+                                }
                                 MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
                                 MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                                 MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
@@ -247,18 +234,8 @@ fun MainScreen(
                         }
                     )
                 },
-                bottomBar = {
-                    LuxeBottomNav(
-                        selected = tab,
-                        onSelect = { tab = it },
-                        onSettings = { onNavigate(MainDestination.Settings) },
-                        onAction = onAction
-                    )
-                },
-                floatingActionButton = {},
             ) { innerPadding ->
                 val layoutDirection = LocalLayoutDirection.current
-
                 BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
@@ -270,67 +247,41 @@ fun MainScreen(
                         )
                 ) {
                     val compact = maxHeight < COMPACT_HEIGHT
-                    Column(Modifier.fillMaxSize()) {
-                        when (tab) {
-                            LuxeTab.Signal -> LuxeSignal(isRunning, pings.toList(), down.toList(), up.toList())
-                            LuxeTab.Map -> LuxeMap(countryCode)
-                            LuxeTab.Servers -> {
-                        // The search keyboard needs the room, so the hero steps aside while searching.
-                        if (!showSearch) {
+                    when (tab) {
+                        LuxeTab.Signal -> LuxeSignal(isRunning, pings.toList(), down.toList(), up.toList())
+                        LuxeTab.Map -> LuxeMap(countryCode)
+                        LuxeTab.Servers -> Column(Modifier.fillMaxSize()) {
                             LuxeHero(
                                 countryCode = countryCode,
                                 serverName = selectedName,
-                                statusText = displayText,
+                                statusText = if (!isRunning && uiState.status == MainStatus.Disconnected) {
+                                    stringResource(R.string.luxe_ready)
+                                } else {
+                                    displayText
+                                },
                                 isRunning = isRunning,
                                 compact = compact,
                                 onToggle = { onAction(MainAction.ToggleService) },
                                 onStatusClick = { onAction(MainAction.TestCurrentServer) }
                             )
-                        }
-                        if (groups.isNotEmpty()) {
+                            Spacer(Modifier.weight(1f))
                             if (groups.size > 1) {
                                 GroupTabBar(
                                     groups = groups,
-                                    selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
+                                    selectedTabIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
+                                        .coerceAtLeast(0),
                                     mainViewModel = mainViewModel,
-                                    onTabClick = { targetIndex ->
-                                        scope.launch {
-                                            pagerState.navigateToPageOptimized(
-                                                targetPage = targetIndex,
-                                                animateAdjacentPage = true
-                                            )
-                                        }
-                                    }
+                                    onTabClick = { index -> onAction(MainAction.SelectGroup(groups[index].id)) }
                                 )
                             }
-
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier.fillMaxSize(),
-                                userScrollEnabled = true,
-                                beyondViewportPageCount = 1,
-                                key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-                            ) { page ->
-                                val group = groups.getOrNull(page) ?: return@HorizontalPager
-
-                                GroupPagerPage(
-                                    groupId = group.id,
-                                    mainViewModel = mainViewModel,
-                                    selectedGuid = selectedGuid,
-                                    locateTarget = uiState.locateTarget,
-                                    doubleColumnDisplay = doubleColumnDisplay,
-                                    searchQuery = searchQuery,
-                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                    onMoreServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, true)
-                                    },
-                                    contentPadding = PaddingValues(
-                                        bottom = 8.dp
-                                    )
-                                )
-                            }
-                        }
-                            }
+                            ServerChipRow(
+                                rows = currentGroup.rows,
+                                selectedGuid = selectedGuid,
+                                locateTarget = uiState.locateTarget?.takeIf { it.groupId == uiState.selectedGroupId },
+                                onLocateHandled = { uiState.locateTarget?.let { onAction(MainAction.LocateHandled(it)) } },
+                                onSelect = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                onMore = { guid, profile -> shareTarget = Triple(guid, profile, true) }
+                            )
                         }
                     }
                 }
@@ -338,6 +289,3 @@ fun MainScreen(
         }
     }
 }
-
-private val COMPACT_HEIGHT = 560.dp
-private const val PING_INTERVAL_MILLIS = 4_000L

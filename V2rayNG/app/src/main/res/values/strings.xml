@@ -619,4 +619,9 @@
     <string name="luxe_ping_chart">Live ping chart</string>
     <string name="luxe_speed_chart">Live speed chart</string>
     <string name="luxe_map_alt">World map with the route to the server country</string>
+    <string name="luxe_connect">Connect</string>
+    <string name="luxe_connecting">Connecting…</string>
+    <string name="luxe_disconnect">Disconnect</string>
+    <string name="luxe_ready">Ready to connect</string>
+    <string name="luxe_no_ping">—</string>
 </resources>

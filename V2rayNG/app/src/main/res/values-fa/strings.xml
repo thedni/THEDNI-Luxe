@@ -616,4 +616,9 @@
     <string name="luxe_ping_chart">نمودار لحظه‌ای پینگ</string>
     <string name="luxe_speed_chart">نمودار لحظه‌ای سرعت</string>
     <string name="luxe_map_alt">نقشه جهان با مسیر تا کشور سرور</string>
+    <string name="luxe_connect">اتصال</string>
+    <string name="luxe_connecting">در حال اتصال…</string>
+    <string name="luxe_disconnect">قطع اتصال</string>
+    <string name="luxe_ready">آماده اتصال</string>
+    <string name="luxe_no_ping">—</string>
 </resources>

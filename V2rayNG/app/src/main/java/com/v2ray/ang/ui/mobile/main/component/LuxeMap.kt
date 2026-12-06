@@ -56,7 +56,8 @@ private val COORDS: Map<String, Pair<Double, Double>> = mapOf(
     "HK" to (114.2 to 22.3), "AU" to (151.2 to -33.9),
 )
 private val HOME = COORDS.getValue("IR")
-private const val ZOOM = 1.7f
+private const val ZOOM = 1.25f
+private const val BASE_SCALE = 1.35f
 private const val ZOOM_DELAY_MILLIS = 3_200L
 private val Gold = Color(0xFFE8C98A)
 
@@ -95,11 +96,16 @@ internal fun LuxeMap(countryCode: String?, modifier: Modifier = Modifier) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
             // The whole height shows pole to pole; the width is a window centred between the two ends.
-            val mapW = h * 2f
+            val mapH = h * BASE_SCALE
+            val mapW = mapH * 2f
             val centerLon = (if (dest != null) (HOME.first + dest.first) / 2 else HOME.first).toFloat()
+            val centerLat = (if (dest != null) (HOME.second + dest.second) / 2 else HOME.second).toFloat()
             val offX = (w / 2 - (centerLon + 180) / 360 * mapW).coerceIn(min(0f, w - mapW), max(0f, w - mapW))
-            fun point(c: Pair<Double, Double>) =
-                Offset(offX + ((c.first + 180) / 360 * mapW).toFloat(), ((90 - c.second) / 180 * h).toFloat())
+            val offY = (h / 2 - (90 - centerLat) / 180 * mapH).coerceIn(min(0f, h - mapH), max(0f, h - mapH))
+            fun point(c: Pair<Double, Double>) = Offset(
+                offX + ((c.first + 180) / 360 * mapW).toFloat(),
+                offY + ((90 - c.second) / 180 * mapH).toFloat()
+            )
             val from = point(HOME)
             val to = dest?.let(::point)
             val origin = to ?: from
@@ -118,8 +124,8 @@ internal fun LuxeMap(countryCode: String?, modifier: Modifier = Modifier) {
             ) {
                 drawImage(
                     world,
-                    dstOffset = IntOffset(offX.toInt(), 0),
-                    dstSize = IntSize(mapW.toInt(), h.toInt())
+                    dstOffset = IntOffset(offX.toInt(), offY.toInt()),
+                    dstSize = IntSize(mapW.toInt(), mapH.toInt())
                 )
                 if (to != null) {
                     val path = Path().apply {

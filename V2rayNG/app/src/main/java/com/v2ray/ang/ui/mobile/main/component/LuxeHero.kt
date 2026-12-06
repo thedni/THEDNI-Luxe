@@ -202,26 +202,26 @@ internal fun LuxeBackdrop(code: String?) {
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.2f + 0.05f * wave
-                        scaleY = 1.12f
+                        scaleX = 1.6f + 0.05f * wave
+                        scaleY = 1.4f
                         translationX = 24f * wave
                         rotationZ = 2f * wave
                     }
                     // Blur needs Android 12; older versions show the same faint flag unblurred.
-                    .blur(6.dp)
-                    .alpha(0.28f)
+                    .blur(3.dp)
+                    .alpha(0.5f)
             )
         }
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = 0.8f + 0.2f * wave }
-                .background(Brush.radialGradient(listOf(aura.copy(alpha = 0.35f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(aura.copy(alpha = 0.55f), Color.Transparent)))
         )
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(LuxeBlack.copy(alpha = 0.35f), LuxeBlack.copy(alpha = 0.9f))))
+                .background(Brush.verticalGradient(listOf(LuxeBlack.copy(alpha = 0.1f), LuxeBlack.copy(alpha = 0.8f))))
         )
     }
 }
@@ -276,11 +276,11 @@ internal fun LuxeHero(
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            FlagCard(countryCode, 220.dp, 104.dp, 72)
+            FlagCard(countryCode, 264.dp, 122.dp, 80)
             Text(
                 title,
                 Modifier.padding(top = 8.dp),
-                fontSize = 24.sp,
+                fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -288,7 +288,7 @@ internal fun LuxeHero(
             if (countryName != null && !serverName.isNullOrBlank()) {
                 Text(serverName, color = LuxeMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            ConnectButton(isRunning, pending, 108.dp, toggle)
+            ConnectButton(isRunning, pending, 138.dp, toggle)
             StatusLine(statusText, isRunning, onStatusClick)
         }
     }
@@ -377,11 +377,19 @@ private fun ConnectButton(isRunning: Boolean, pending: Boolean, size: Dp, onClic
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = painterResource(if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_play_24dp),
-                contentDescription = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start),
-                tint = rim,
-                modifier = Modifier.size(size / 3)
+            Text(
+                text = stringResource(
+                    when {
+                        pending -> R.string.luxe_connecting
+                        isRunning -> R.string.luxe_disconnect
+                        else -> R.string.luxe_connect
+                    }
+                ),
+                color = if (isRunning || pending) rim else LuxeText,
+                fontSize = if (size >= 120.dp) 18.sp else 12.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2
             )
         }
     }
@@ -391,7 +399,16 @@ private fun ConnectButton(isRunning: Boolean, pending: Boolean, size: Dp, onClic
 @Composable
 internal fun LuxeLanguageButton() {
     val persian = LocalConfiguration.current.locales[0].language == "fa"
-    TextButton(onClick = { AppLocaleManager.setApplicationLanguage(if (persian) "en" else "fa") }) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier
+            .size(width = 56.dp, height = 44.dp)
+            .clip(shape)
+            .border(1.dp, LuxeGold.copy(alpha = 0.5f), shape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .clickable(role = Role.Button) { AppLocaleManager.setApplicationLanguage(if (persian) "en" else "fa") },
+        contentAlignment = Alignment.Center
+    ) {
         Text(
             stringResource(if (persian) R.string.luxe_switch_to_english else R.string.luxe_switch_to_persian),
             color = LuxeGold,

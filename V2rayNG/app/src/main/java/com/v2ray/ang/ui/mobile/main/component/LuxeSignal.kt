@@ -49,10 +49,19 @@ private fun DrawScope.chartPath(values: List<Float>, count: Int, top: Float, clo
     if (values.isEmpty()) return path
     val stepX = if (count > 1) size.width / (count - 1) else 0f
     val startX = size.width - stepX * (values.size - 1)
+    var prevX = 0f
+    var prevY = 0f
     values.forEachIndexed { i, v ->
         val x = startX + stepX * i
         val y = size.height - (v / top).coerceIn(0f, 1f) * size.height
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        if (i == 0) {
+            path.moveTo(x, y)
+        } else {
+            val mid = (prevX + x) / 2
+            path.cubicTo(mid, prevY, mid, y, x, y)
+        }
+        prevX = x
+        prevY = y
     }
     if (close) {
         path.lineTo(size.width, size.height)
@@ -164,4 +173,4 @@ internal fun LuxeSignal(
     }
 }
 
-internal const val MAX_SAMPLES = 40
+internal const val MAX_SAMPLES = 60
